@@ -4,12 +4,12 @@ using LinearAlgebra
 include("ncon.jl")
 include("customMPOLoaderGauge.jl")
 include("allowedTuplesParser.jl")
-# include("doGaugedDMRG_MPO_timed.jl")
 
 coeffs = [1.0, 1.0, 1.0, 1.0]
-N = 10
-χmax = 10
-module_name = "Vec"
+N = 30
+χmax = 100
+# module_name = "Vec"
+module_name = "RepPsiA4"
 
 HDict = loadSectorMPODict(
     "mpoHam_A4/$(module_name)_ind.txt",
@@ -31,7 +31,6 @@ const idx_to_ABCDEF = allowed.ABCDEF.idx_to_tuple
 
 compiled = compile6TupleIdxToOtherIndices(
     allowed,
-    HDict,
     AC_to_idx,
     AC_to_idx,
     ABC_to_idx,
@@ -50,7 +49,7 @@ const ABC_to_BC = [AB_to_idx[(B,C)] for (A,B,C) in idx_to_ABC]
 d = physical_dims_from_mpo(HDict)
 
 ABC_to_start_idx, ABC_to_end_idx, chi =
-    build_ABC_block_ranges(idx_to_ABC, idx_to_AC, HDict, χmax)
+    build_ABC_block_ranges(idx_to_ABC, idx_to_AC, d, χmax)
 
 HArray = [HDict[key] for key in idx_to_ABCD]
 
@@ -72,16 +71,17 @@ mps = random_sector_mps_array(N, chi, d)
 Ekeep, mps, chi, L, R, timing = doGaugedDMRG_MPO!(
     mps,
     HArray,
+    # HFunction,
     chi,
     d,
     chi_mpo,
     ABC_to_start_idx,
     ABC_to_end_idx;
-    numsweeps = 4,
+    numsweeps = 2,
     dispon = 2,
     updateon = true,
     maxit = 2,
     krydim = 4,
     χmax = χmax,
-    cutoff = 1e-12,
+    cutoff = 1e-6,
 )

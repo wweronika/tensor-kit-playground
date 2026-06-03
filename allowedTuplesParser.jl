@@ -160,7 +160,92 @@ function buildAllowedSectorTuples(Mdict::Dict{NTuple{4,Int},<:Any})
     )
 end
 
-function compile6TupleIdxToOtherIndices(allowed, Mdict, Lpair_to_idx, Rpair_to_idx, triple_to_idx)
+function buildAllowedSectorTuplesFromABCD(allowedABCD)
+
+    keys4 = allowedABCD
+
+    # 1) horizontal pairs: top AB and bottom CD
+    horizontal_pairs = NTuple{2,Int}[]
+    for (A,B,C,D) in keys4
+        push!(horizontal_pairs, (A,B))
+        push!(horizontal_pairs, (C,D))
+    end
+
+    # 2) vertical pairs: left AC and right BD
+    vertical_pairs = NTuple{2,Int}[]
+    for (A,B,C,D) in keys4
+        push!(vertical_pairs, (A,C))
+        push!(vertical_pairs, (B,D))
+    end
+
+    # 3) allowed horizontal triples.
+    #
+    # A,B,C is allowed if there exists a bottom row D,E,F such that
+    #     (A,B,D,E) and (B,C,E,F)
+    # are both present MPO keys.
+    horizontal_triples = NTuple{3,Int}[]
+
+    # 5) allowed six-tuples.
+    six_tuples = NTuple{6,Int}[]
+
+    allowed4 = Set(keys4)
+
+    # Group MPO keys by their shared right vertical edge (B,D)
+    # and by their shared left vertical edge (A,C).
+    #
+    # For adjacent MPOs:
+    #     left key  = (A,B,D,E)
+    #     right key = (B,C,E,F)
+    #
+    # shared vertical pair is (B,E), not (B,D), because:
+    #
+    #     top:    A B C
+    #     bottom: D E F
+    #
+    # left MPO  has corners A,B,D,E
+    # right MPO has corners B,C,E,F
+    left_by_shared  = Dict{NTuple{2,Int}, Vector{NTuple{4,Int}}}()
+    right_by_shared = Dict{NTuple{2,Int}, Vector{NTuple{4,Int}}}()
+
+    for key in keys4
+        A,B,C,D = key
+
+        # key = (top-left, top-right, bottom-left, bottom-right)
+        shared_as_right_edge = (B,D)
+        shared_as_left_edge  = (A,C)
+
+        push!(get!(left_by_shared, shared_as_right_edge, NTuple{4,Int}[]), key)
+        push!(get!(right_by_shared, shared_as_left_edge, NTuple{4,Int}[]), key)
+    end
+
+    for shared in intersect(keys(left_by_shared), keys(right_by_shared))
+        for leftkey in left_by_shared[shared]
+            for rightkey in right_by_shared[shared]
+
+                A,B,D,E = leftkey
+                B2,C,E2,F = rightkey
+
+                @assert B == B2
+                @assert E == E2
+
+                push!(horizontal_triples, (A,B,C))
+                push!(horizontal_triples, (D,E,F))
+
+                push!(six_tuples, (A,B,C,D,E,F))
+            end
+        end
+    end
+
+    return SectorMPOAllowed(
+        make_tuple_index(horizontal_pairs),
+        make_tuple_index(vertical_pairs),
+        make_tuple_index(horizontal_triples),
+        make_tuple_index(keys4),
+        make_tuple_index(six_tuples),
+    )
+end
+
+function compile6TupleIdxToOtherIndices(allowed, Lpair_to_idx, Rpair_to_idx, triple_to_idx)
     ABC_in_idx = Int[]
     DEF_out_idx = Int[]
     AD_L_idx = Int[]
@@ -213,6 +298,22 @@ function physical_dims_from_mpo(Mdict::Dict{NTuple{4,Int},<:Array})
     d = Dict{NTuple{2,Int},Int}()
 
     for ((A,B,C,D), M) in Mdict
+        dtop = size(M, 3)    # up / input physical dimension
+        dbot = size(M, 4)    # down / output physical dimension
+
+        d[(A,B)] = max(get(d, (A,B), 0), dtop)
+        d[(C,D)] = max(get(d, (C,D), 0), dbot)
+    end
+
+    return d
+end
+
+function physical_dims_from_mpo_function(HFunction, allowedABCD)
+
+    d = Dict{NTuple{2,Int},Int}()
+
+    for (A,B,C,D) in allowedABCD
+        M = HFunction(A, B, C, D)
         dtop = size(M, 3)    # up / input physical dimension
         dbot = size(M, 4)    # down / output physical dimension
 
@@ -367,5 +468,57 @@ function build_ABC_block_ranges(idx_to_ABC,
     end
 
     return ABC_to_start_idx, ABC_to_end_idx, chi
+end
+
+function build_ABC_block_ranges(idx_to_ABC,
+                                idx_to_AC,
+                                d,
+                                χ)
+
+    # uniform virtual dims
+    chi = Dict(
+        i => χ
+        for i in unique(vcat(map(x -> collect(x), idx_to_AC)...))
+    )
+
+    ABC_to_start_idx = Int[]
+    ABC_to_end_idx   = Int[]
+
+    offset = 1
+
+    for (A,B,C) in idx_to_ABC
+
+        block_size =
+            chi[A] *
+            d[(A,B)] *
+            d[(B,C)] *
+            chi[C]
+
+        push!(ABC_to_start_idx, offset)
+        push!(ABC_to_end_idx, offset + block_size - 1)
+
+        offset += block_size
+    end
+
+    return ABC_to_start_idx, ABC_to_end_idx, chi
+end
+
+function generate_Heisenberg_tuples(n::Integer)
+    tuples = NTuple{4,Int}[]
+
+    for A in 1:n, B in 1:n, C in 1:n, D in 1:n
+        ab = abs(A - B) == 1
+        cd = abs(C - D) == 1
+
+        cond1 = abs(A - C) == 0 && abs(B - D) == 0
+        cond2 = abs(A - C) == 2 && abs(B - D) == 0
+        cond3 = abs(A - C) == 0 && abs(B - D) == 2
+
+        if ab && cd && count(identity, (cond1, cond2, cond3)) == 1
+            push!(tuples, (A, B, C, D))
+        end
+    end
+
+    return tuples
 end
 

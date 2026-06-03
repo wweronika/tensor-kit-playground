@@ -265,6 +265,61 @@ function doApplyMPO_gauged(psi, L, M1, M2, R, ABC_to_start_idx, ABC_to_end_idx)
     return out
 end
 
+function doApplyFunctionMPO_gauged(psi, L, F1, F2, R, ABC_to_start_idx, ABC_to_end_idx)
+
+    out = zeros(eltype(psi), size(psi))
+
+    for i in eachindex(ABCDEF_to_ABC)
+
+        out_start_idx = ABC_to_start_idx[ABCDEF_to_DEF[i]]
+        out_end_idx   =ABC_to_end_idx[ABCDEF_to_DEF[i]]
+
+        in_start_idx = ABC_to_start_idx[ABCDEF_to_ABC[i]]
+        in_end_idx   = ABC_to_end_idx[ABCDEF_to_ABC[i]]
+
+        psi_ABC = @view psi[in_start_idx:in_end_idx]
+
+        L_AD = L[ABCDEF_to_AD[i]]
+        R_CF = R[ABCDEF_to_CF[i]]
+
+        H_ABDE = F1(ABCDEF_to_ABDE[i])
+        H_BCEF = F2(ABCDEF_to_BCEF[i])
+
+        tmp = reshape(
+            ncon(
+                Any[
+                    reshape(
+                        psi_ABC,
+                        size(L_AD,3),
+                        size(H_ABDE,4),
+                        size(H_BCEF,4),
+                        size(R_CF,3),
+                    ),
+                    L_AD,
+                    H_ABDE,
+                    H_BCEF,
+                    R_CF,
+                ],
+                Any[
+                    [1,3,5,7],
+                    [2,-1,1],
+                    [2,4,-2,3],
+                    [4,6,-3,5],
+                    [6,-4,7],
+                ],
+            ),
+            size(L_AD,3) *
+            size(H_ABDE,4) *
+            size(H_BCEF,4) *
+            size(R_CF,3),
+        )
+
+        @views out[out_start_idx:out_end_idx] .+= tmp
+    end
+
+    return out
+end
+
 
 """
 eigLanczos: function for computing the smallest algebraic eigenvalue and
