@@ -18,21 +18,36 @@ using LinearAlgebra
 #     end
 # end
 
+# function compute_H_Rep(A,B,C,D)
+#     H_Rep = zeros(3, 3, 1, 1)
+
+#     if A == C && B == C && abs(A - B) == 1
+#         H_Rep[1, 1, 1, 1] = 1.0
+#         H_Rep[3, 3, 1, 1] = 1.0
+#     end
+
+#     if A == C && abs(A - D) == 1
+#         H_Rep[1, 2, 1, 1] = calcF(A,2,3,D,B,2)
+#     end
+
+#     if B == D && (B - C) == 1
+#         H_Rep[2, 3, 1, 1] = calcF(A,2,3,B,C,2)
+#     end
+#     return H_Rep
+# end
+
 function compute_H_Rep(A,B,C,D)
     H_Rep = zeros(3, 3, 1, 1)
-
-    if A == C && B == C && abs(A - B) == 1
-        H_Rep[1, 1, 1, 1] = 1.0
-        H_Rep[3, 3, 1, 1] = 1.0
-    end
-
-    if A == C && abs(A - D) == 1
-        H_Rep[1, 2, 1, 1] = calcF(A,2,3,D,B,2)
-    end
-
-    if B == D && (B - C) == 1
-        H_Rep[2, 3, 1, 1] = calcF(A,2,3,B,C,2)
-    end
+        if A == C && B == C && abs(A - B) == 1
+            H_Rep[1, 1, 1, 1] = 1.0
+             H_Rep[3, 3, 1, 1] = 1.0
+        end
+        if A == C && abs(A - D) == 1
+             H_Rep[1, 2, 1, 1] = calcF(A,2,3,D,B,2)
+        end
+        if B == D && (B - C) == 1
+            H_Rep[2, 3, 1, 1] = calcF(A,3,2,B,C,2)
+        end
     return H_Rep
 end
 

@@ -41,7 +41,6 @@ const ABCDEF_to_idx  = allowed.ABCDEF.tuple_to_idx
 
 compiled = compile6TupleIdxToOtherIndices(
     allowed,
-    HDict,
     AC_to_idx,
     AC_to_idx,
     ABC_to_idx,
@@ -371,7 +370,7 @@ print(size(mps5[1,1]))
 print(size(mps6[1,1]))
 
 # warmup compile
-doApplyMPO_gauged(psiIn, L, HArray, HArray, R);
+doApplyMPO_gauged(psiIn, L, HArray, HArray, R, ABC_to_start_idx, ABC_to_end_idx);
 
 println("starting apply")
 
@@ -383,19 +382,21 @@ using BenchmarkTools
     $HArray,
     $HArray,
     $R,
+    $ABC_to_start_idx, 
+    $ABC_to_end_idx
 );
 
 @btime eigLanczos(
     $psiIn,
     $doApplyMPO_gauged,
-    $(L, HArray, HArray, R); 
+    $(L, HArray, HArray, R, ABC_to_start_idx, ABC_to_end_idx); 
     maxit = 50, 
     krydim = 5);
 
 psiOut, Entemp = eigLanczos(
     psiIn,
     doApplyMPO_gauged,
-    (L, HArray, HArray, R);
+    (L, HArray, HArray, R, ABC_to_start_idx, ABC_to_end_idx);
     maxit = 50,
     krydim = 5,
 )

@@ -232,6 +232,9 @@ function doApplyFunctionMPO_gauged(psi, L, F1, F2, R, ABC_to_start_idx, ABC_to_e
         H_ABDE = F1(A, B, D, E)
         H_BCEF = F2(B, C, E, F)
 
+        # println(A, B, C, D, E, F)
+        # println(size(H_ABDE), size(H_BCEF))
+
         tmp = reshape(
             ncon(
                 Any[
@@ -261,6 +264,7 @@ function doApplyFunctionMPO_gauged(psi, L, F1, F2, R, ABC_to_start_idx, ABC_to_e
             size(R_CF,3),
         )
 
+        # println(tmp)
         @views out[out_start_idx:out_end_idx] .+= tmp
     end
 
@@ -798,11 +802,11 @@ function update_right_gauged_env(Rnext, HFunction, mps_site, chi, chi_mpo)
         iAB = AB_to_idx[(A,B)]
         iCD = AB_to_idx[(C,D)]
 
-        println(size(HFunction(A, B, C, D)))
-        println(size(Rnext[iBD]))
-        println(size(mps_site[iAB]))
-        println(size(conj(mps_site[iCD])))
-        println(HFunction(A, B, C, D))
+        # println(size(HFunction(A, B, C, D)))
+        # println(size(Rnext[iBD]))
+        # println(size(mps_site[iAB]))
+        # println(size(conj(mps_site[iCD])))
+        # println(HFunction(A, B, C, D))
 
         tmp = ncon(
             Any[
