@@ -12,9 +12,9 @@ include("Heisenberg_MPO.jl")
 ### Loading the MPO
 coeffs = [1.0, 1.0, 1.0, 1.0]
 N = 10
-χ = 10
+χ = 60
 
-module_name = "Rep"
+module_name = "Vec"
 if module_name == "Rep"
     allowedABCD = generate_Heisenberg_tuples(3)
     HFunction = compute_H_Rep
@@ -326,53 +326,103 @@ psiOut = doApplyFunctionMPO_gauged(psiIn, L, HFunction, HFunction, R, ABC_to_sta
 # exit()
 @printf("Bond dimension: %d \n", χ)
 @printf("Module name: %s \n", module_name)
-println("starting apply")
+# println("starting apply")
 
-using BenchmarkTools
+# using BenchmarkTools
 
-@btime doApplyFunctionMPO_gauged(
-    $psiIn,
-    $L,
-    $HFunction,
-    $HFunction,
-    $R,
-    $ABC_to_start_idx, 
-    $ABC_to_end_idx
-);
+# @btime doApplyFunctionMPO_gauged(
+#     $psiIn,
+#     $L,
+#     $HFunction,
+#     $HFunction,
+#     $R,
+#     $ABC_to_start_idx, 
+#     $ABC_to_end_idx
+# );
 
-@btime eigLanczos(
-    $psiIn,
-    $doApplyFunctionMPO_gauged,
-    $(L, HFunction, HFunction, R, ABC_to_start_idx, ABC_to_end_idx); 
-    maxit = 50, 
-    krydim = 5);
+# @btime eigLanczos(
+#     $psiIn,
+#     $doApplyFunctionMPO_gauged,
+#     $(L, HFunction, HFunction, R, ABC_to_start_idx, ABC_to_end_idx); 
+#     maxit = 50, 
+#     krydim = 5);
 
-psiOut, Entemp = eigLanczos(
-    psiIn,
-    doApplyFunctionMPO_gauged,
-    (L, HFunction, HFunction, R, ABC_to_start_idx, ABC_to_end_idx);
-    maxit = 50,
-    krydim = 5,
-)
+# psiOut, Entemp = eigLanczos(
+#     psiIn,
+#     doApplyFunctionMPO_gauged,
+#     (L, HFunction, HFunction, R, ABC_to_start_idx, ABC_to_end_idx);
+#     maxit = 50,
+#     krydim = 5,
+# )
 
-@btime svdTwoSiteVectorToMps!(
-    $mps5,
-    $mps6,
-    $psiOut,
-    $chi,
-    $d;
-    χmax = χ,
-    cutoff = 1e-12,
-    absorb = :right,
-)
+# @btime svdTwoSiteVectorToMps!(
+#     $mps5,
+#     $mps6,
+#     $psiOut,
+#     $chi,
+#     $d;
+#     χmax = χ,
+#     cutoff = 1e-12,
+#     absorb = :right,
+# )
 
-mps5, mps6, chi = svdTwoSiteVectorToMps!(
-    mps5,
-    mps6,
-    psiOut,
-    chi,
-    d;
-    χmax = χ,
-    cutoff = 1e-12,
-    absorb = :right,
-)
+# mps5, mps6, chi = svdTwoSiteVectorToMps!(
+#     mps5,
+#     mps6,
+#     psiOut,
+#     chi,
+#     d;
+#     χmax = χ,
+#     cutoff = 1e-12,
+#     absorb = :right,
+# )
+
+function analytic_contract_flops(chi, d)
+    total = 0.0
+    for (A,B,C) in idx_to_ABC
+        AB = (A,B)
+        BC = (B,C)
+        total += 8 * chi[A] * d[AB] * d[BC] * chi[C] * chi[B]
+    end
+    return total
+end
+
+println("two-site contract FLOPs ≈ ", analytic_contract_flops(chi, d))
+println("FLOPs per ABC block    ≈ ", analytic_contract_flops(chi, d) / length(idx_to_ABC))
+
+# println("starting flop counting")
+
+# using LIKWID
+
+# function count_flops(label, f)
+#     metrics, events = @perfmon "FLOPS_DP" f()
+#     println(label)
+#     display(metrics)
+#     return metrics
+# end
+
+# count_flops("apply MPO") do
+#     doApplyFunctionMPO_gauged(
+#         psiIn, L, HFunction, HFunction, R,
+#         ABC_to_start_idx, ABC_to_end_idx
+#     )
+# end
+
+# count_flops("Lanczos") do
+#     eigLanczos(
+#         psiIn,
+#         doApplyFunctionMPO_gauged,
+#         (L, HFunction, HFunction, R, ABC_to_start_idx, ABC_to_end_idx);
+#         maxit = 50,
+#         krydim = 5,
+#     )
+# end
+
+# count_flops("two-site SVD") do
+#     svdTwoSiteVectorToMps!(
+#         mps5, mps6, psiOut, chi, d;
+#         χmax = χ,
+#         cutoff = 1e-12,
+#         absorb = :right,
+#     )
+# end
